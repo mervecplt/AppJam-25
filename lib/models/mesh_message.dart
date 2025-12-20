@@ -6,6 +6,8 @@ class MeshMessage {
   final String sender;
   final String? target; // Hedef kullanıcı (KURTARILDI mesajları için)
   final String? refId; // Referans mesaj ID (hangi yardım talebine cevap)
+  final double? latitude; // GPS enlem
+  final double? longitude; // GPS boylam
   final int timestamp;
   final int ttlSeconds;
   final Map<String, dynamic>? metadata;
@@ -17,10 +19,15 @@ class MeshMessage {
     required this.sender,
     this.target,
     this.refId,
+    this.latitude,
+    this.longitude,
     required this.timestamp,
     this.ttlSeconds = 1800,
     this.metadata,
   });
+
+  // GPS koordinatları var mı?
+  bool get hasLocation => latitude != null && longitude != null;
 
   // JSON'dan oluştur
   factory MeshMessage.fromJson(Map<String, dynamic> json) {
@@ -31,6 +38,8 @@ class MeshMessage {
       sender: json['sender'] as String? ?? 'Bilinmeyen',
       target: json['target'] as String?,
       refId: json['refId'] as String?,
+      latitude: (json['lat'] as num?)?.toDouble(),
+      longitude: (json['lng'] as num?)?.toDouble(),
       timestamp: json['ts'] as int? ?? DateTime.now().millisecondsSinceEpoch,
       ttlSeconds: json['ttlSec'] as int? ?? 1800,
       metadata: json['metadata'] as Map<String, dynamic>?,
@@ -47,6 +56,8 @@ class MeshMessage {
       'sender': sender,
       if (target != null) 'target': target,
       if (refId != null) 'refId': refId,
+      if (latitude != null) 'lat': latitude,
+      if (longitude != null) 'lng': longitude,
       'ts': timestamp,
       'ttlSec': ttlSeconds,
       if (metadata != null) 'metadata': metadata,

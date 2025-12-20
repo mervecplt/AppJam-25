@@ -7,6 +7,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'models/mesh_message.dart';
 import 'services/connectivity_service.dart';
 import 'services/gateway_service.dart';
+import 'services/location_service.dart';
+import 'screens/map_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -86,6 +88,7 @@ class _NearbyLabState extends State<NearbyLab> {
   // Gateway servisleri
   final GatewayService gateway = GatewayService();
   final ConnectivityService connectivity = ConnectivityService();
+  final LocationService locationService = LocationService();
   
   // UI güncelleme timer'ı (gateway durumu için)
   Timer? _uiUpdateTimer;
@@ -728,8 +731,12 @@ class _NearbyLabState extends State<NearbyLab> {
       return;
     }
 
+    // GPS konumunu al
+    await locationService.initialize();
+    final position = await locationService.getQuickLocation();
+    
     final msgId = createMessageId();
-    final msg = jsonEncode({
+    final msgData = {
       "id": msgId,
       "v": 1,
       "type": "DURUM",
@@ -737,7 +744,15 @@ class _NearbyLabState extends State<NearbyLab> {
       "sender": myName,
       "ts": DateTime.now().millisecondsSinceEpoch,
       "ttlSec": 1800,
-    });
+    };
+    
+    // GPS varsa ekle
+    if (position != null) {
+      msgData["lat"] = position.latitude;
+      msgData["lng"] = position.longitude;
+    }
+    
+    final msg = jsonEncode(msgData);
 
     seenMessages.add(msgId);
 
@@ -747,7 +762,7 @@ class _NearbyLabState extends State<NearbyLab> {
     }
 
     addLog(
-      "📡 [Bluetooth] 'YARDIM' → ${targets.length} cihaz",
+      "📡 [Bluetooth] 'YARDIM' → ${targets.length} cihaz${position != null ? ' (GPS: ✓)' : ''}",
       isImportant: true,
     );
   }
@@ -758,9 +773,13 @@ class _NearbyLabState extends State<NearbyLab> {
       return;
     }
 
+    // GPS konumunu al
+    await locationService.initialize();
+    final position = await locationService.getQuickLocation();
+
     // helpRequestId kullan (eğer varsa), yoksa yeni oluştur  
     final msgId = helpRequestId ?? createMessageId();
-    final msg = jsonEncode({
+    final msgData = {
       "id": msgId,
       "v": 1,
       "type": "DURUM",
@@ -768,19 +787,26 @@ class _NearbyLabState extends State<NearbyLab> {
       "sender": myName,
       "ts": DateTime.now().millisecondsSinceEpoch,
       "ttlSec": 1800,
-    });
+    };
+
+    // GPS varsa ekle
+    if (position != null) {
+      msgData["lat"] = position.latitude;
+      msgData["lng"] = position.longitude;
+    }
 
     seenMessages.add(msgId);
 
-    final meshMsg = MeshMessage.fromJson(jsonDecode(msg));
+    final meshMsg = MeshMessage.fromJson(msgData);
     final success = await gateway.sendToServer(meshMsg);
     
     setState(() => sentCount++);
 
+    final gpsInfo = position != null ? ' (GPS: +)' : '';
     addLog(
       success 
-        ? "� [Internet] 'YARDIM' → Firestore"
-        : "❌ [Internet] Firestore'a gönderilemedi (kuyruğa alındı)",
+        ? "[Internet] YARDIM -> Firestore$gpsInfo"
+        : "[Internet] Firestore'a gonderilemedi (kuyruga alindi)",
       isImportant: true,
     );
   }
@@ -836,6 +862,20 @@ class _NearbyLabState extends State<NearbyLab> {
         backgroundColor: Colors.orange.shade700,
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            tooltip: "Haritayı Aç",
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => MapScreen(
+                    helpRequests: helpRequests,
+                    allMessages: helpRequests, // Şimdilik aynı listeyi kullan
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.map),
+          ),
           IconButton(
             tooltip: "Logları temizle",
             onPressed: clearLogs,
