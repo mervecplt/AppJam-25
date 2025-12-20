@@ -11,6 +11,9 @@ dependencies:
     sdk: flutter
   nearby_connections: ^4.1.1
   permission_handler: ^11.3.1
+  firebase_core: ^3.8.1
+  cloud_firestore: ^5.6.12
+  firebase_auth: ^5.3.3
 
 dev_dependencies:
   flutter_test:
