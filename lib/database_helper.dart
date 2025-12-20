@@ -21,22 +21,40 @@ class DatabaseHelper {
     String path = join(await getDatabasesPath(), 'messages.db');
     return await openDatabase(
       path,
-      version: 1,
+      version: 3,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
   Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE messages(
-        id TEXT PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         content TEXT,
-        timestamp INTEGER
+        latitude REAL,
+        longitude REAL,
+        timestamp INTEGER,
+        is_synced INTEGER,
+        role INTEGER,
+        status INTEGER,
+        ttl INTEGER
       )
     ''');
   }
 
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 3) {
+      await db.execute('DROP TABLE IF EXISTS messages');
+      await _onCreate(db, newVersion);
+    }
+  }
+
   Future<int> insertMessage(Map<String, dynamic> row) async {
+    // Role kontrolü: Eğer role 0 ise veritabanına ekleme
+    if (row['role'] == 0) {
+      return -1;
+    }
     Database db = await database;
     return await db.insert('messages', row, conflictAlgorithm: ConflictAlgorithm.replace);
   }
@@ -46,8 +64,14 @@ class DatabaseHelper {
     return await db.query('messages', orderBy: 'timestamp DESC');
   }
 
-  Future<int> deleteMessage(String id) async {
+  Future<int> deleteMessage(int id) async {
     Database db = await database;
     return await db.delete('messages', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> deleteExpiredMessages() async {
+    Database db = await database;
+    int currentTime = DateTime.now().millisecondsSinceEpoch;
+    return await db.delete('messages', where: 'ttl < ?', whereArgs: [currentTime]);
   }
 }

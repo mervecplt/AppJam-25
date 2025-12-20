@@ -23,6 +23,9 @@ class _MessageAppState extends State<MessageApp> {
   }
 
   void _refreshMessages() async {
+    // Önce süresi dolmuş mesajları temizle
+    await _dbHelper.deleteExpiredMessages();
+    
     final data = await _dbHelper.getMessages();
     setState(() {
       _messages = data;
@@ -31,12 +34,40 @@ class _MessageAppState extends State<MessageApp> {
 
   void _addMessage() async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    // Basit bir ID ve içerik oluşturuyoruz
-    await _dbHelper.insertMessage({
-      'id': timestamp.toString(),
-      'content': 'Otomatik Mesaj ${DateTime.now().toString().split('.')[0]}',
+    // Test için rastgele role atıyoruz (0 veya 1)
+    final int randomRole = DateTime.now().second % 2; 
+
+    // Yeni şemaya uygun veri ekliyoruz
+    int result = await _dbHelper.insertMessage({
+      'content': 'Otomatik Mesaj ${DateTime.now().toString().split('.')[0]} (Role: $randomRole)',
+      'latitude': 41.0082,
+      'longitude': 28.9784,
       'timestamp': timestamp,
+      'is_synced': 0, // false (0)
+      'role': randomRole,
+      'status': 0,     // false (0)
+      'ttl': timestamp + (24 * 60 * 60 * 1000) // 24 saat TTL
     });
+
+    if (mounted) {
+      if (result == -1) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Mesaj engellendi! (Role = 0)'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 1),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Mesaj eklendi. (Role = $randomRole)'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
+    }
     _refreshMessages();
   }
 
@@ -46,7 +77,7 @@ class _MessageAppState extends State<MessageApp> {
     // en eski mesaj listenin sonundadır.
     if (_messages.isNotEmpty) {
       final messageToRead = _messages.last;
-      await _dbHelper.deleteMessage(messageToRead['id']);
+      await _dbHelper.deleteMessage(messageToRead['id'] as int);
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
