@@ -194,6 +194,45 @@ class NativeMeshService {
     }
   }
 
+  /// Get list of connected devices with their info
+  Future<List<Map<String, dynamic>>> getConnectedDevices() async {
+    try {
+      final result = await _methodChannel.invokeMethod<List<dynamic>>(
+        'getConnectedDevices',
+      );
+      if (result == null) return [];
+      return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (e) {
+      debugPrint("❌ Failed to get connected devices: $e");
+      return [];
+    }
+  }
+
+  /// Send a direct message to specific device
+  Future<bool> sendDirectMessage(String endpointId, String jsonPayload) async {
+    try {
+      final success = await _methodChannel.invokeMethod<bool>(
+        'sendDirectMessage',
+        {'endpointId': endpointId, 'payload': jsonPayload},
+      );
+      return success ?? false;
+    } catch (e) {
+      debugPrint("❌ Failed to send direct message: $e");
+      return false;
+    }
+  }
+
+  /// Broadcast message to all connected devices
+  Future<void> broadcastMessage(String jsonPayload) async {
+    try {
+      await _methodChannel.invokeMethod('broadcastMessage', {
+        'payload': jsonPayload,
+      });
+    } catch (e) {
+      debugPrint("❌ Failed to broadcast message: $e");
+    }
+  }
+
   void dispose() {
     _alertSubscription?.cancel();
     _connectionSubscription?.cancel();

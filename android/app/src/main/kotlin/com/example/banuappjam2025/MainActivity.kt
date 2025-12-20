@@ -47,6 +47,21 @@ class MainActivity : FlutterActivity() {
                         val count = NearbyMeshService.getInstance()?.getConnectedCount() ?: 0
                         result.success(count)
                     }
+                    "getConnectedDevices" -> {
+                        val devices = NearbyMeshService.getInstance()?.getConnectedDevices() ?: emptyList()
+                        result.success(devices)
+                    }
+                    "sendDirectMessage" -> {
+                        val endpointId = call.argument<String>("endpointId") ?: ""
+                        val payload = call.argument<String>("payload") ?: ""
+                        val success = NearbyMeshService.getInstance()?.sendDirectMessage(endpointId, payload) ?: false
+                        result.success(success)
+                    }
+                    "broadcastMessage" -> {
+                        val payload = call.argument<String>("payload") ?: ""
+                        NearbyMeshService.getInstance()?.broadcastChatMessage(payload)
+                        result.success(true)
+                    }
                     "checkLaunchIntent" -> {
                         // Check if app was launched from alert notification
                         val isFromAlert = intent?.getBooleanExtra("alert", false) ?: false

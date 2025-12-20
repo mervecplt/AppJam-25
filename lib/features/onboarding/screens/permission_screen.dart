@@ -13,29 +13,75 @@ class PermissionScreen extends StatefulWidget {
 
 class _PermissionScreenState extends State<PermissionScreen> {
   bool _bluetoothEnabled = false;
-  bool _nearbyEnabled = false;
-  bool _overlayEnabled = false;
+  bool _locationEnabled = false;
+  bool _notificationEnabled = false;
 
-  Future<void> _requestPermissions() async {
-    Map<Permission, PermissionStatus> statuses = await [
+  bool get _allPermissionsGranted =>
+      _bluetoothEnabled && _locationEnabled && _notificationEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkCurrentPermissions();
+  }
+
+  Future<void> _checkCurrentPermissions() async {
+    final btStatus = await Permission.bluetoothConnect.status;
+    final locStatus = await Permission.location.status;
+    final notifStatus = await Permission.notification.status;
+
+    setState(() {
+      _bluetoothEnabled = btStatus.isGranted;
+      _locationEnabled = locStatus.isGranted;
+      _notificationEnabled = notifStatus.isGranted;
+    });
+  }
+
+  Future<void> _requestBluetooth() async {
+    final statuses = await [
       Permission.bluetooth,
       Permission.bluetoothScan,
       Permission.bluetoothConnect,
       Permission.bluetoothAdvertise,
       Permission.nearbyWifiDevices,
-      Permission.location,
-      Permission.notification,
-      Permission.ignoreBatteryOptimizations,
     ].request();
 
     setState(() {
       _bluetoothEnabled =
           statuses[Permission.bluetoothConnect] == PermissionStatus.granted;
-      _nearbyEnabled =
-          statuses[Permission.nearbyWifiDevices] == PermissionStatus.granted ||
-              statuses[Permission.location] == PermissionStatus.granted;
-      _overlayEnabled = true; // System overlay usually opens settings
     });
+  }
+
+  Future<void> _requestLocation() async {
+    final status = await Permission.location.request();
+    setState(() {
+      _locationEnabled = status.isGranted;
+    });
+  }
+
+  Future<void> _requestNotification() async {
+    final statuses = await [
+      Permission.notification,
+      Permission.ignoreBatteryOptimizations,
+    ].request();
+
+    setState(() {
+      _notificationEnabled =
+          statuses[Permission.notification] == PermissionStatus.granted;
+    });
+  }
+
+  void _showPermissionRequired() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Devam etmek için tüm izinleri aktif etmelisiniz!',
+          style: GoogleFonts.poppins(),
+        ),
+        backgroundColor: Colors.red.shade600,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -54,7 +100,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
 
                 // Title
                 Text(
-                  'Devam etmek için gerekli\nizinleri ver:',
+                  'Devam etmek için\ngerekli izinleri verin:',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
                     fontSize: 22,
@@ -67,22 +113,28 @@ class _PermissionScreenState extends State<PermissionScreen> {
                 const SizedBox(height: 50),
 
                 // Permission toggles
-                _buildToggleItem(
-                  "Bluetooth'u aktif et",
-                  _bluetoothEnabled,
-                      (val) => setState(() => _bluetoothEnabled = val),
+                _buildPermissionItem(
+                  icon: Icons.bluetooth,
+                  title: 'Bluetooth Bağlantısı',
+                  subtitle: 'Yakındaki cihazlarla iletişim için',
+                  isEnabled: _bluetoothEnabled,
+                  onTap: _requestBluetooth,
                 ),
                 const SizedBox(height: 16),
-                _buildToggleItem(
-                  'Yanımdaki cihazlar',
-                  _nearbyEnabled,
-                      (val) => setState(() => _nearbyEnabled = val),
+                _buildPermissionItem(
+                  icon: Icons.location_on,
+                  title: 'Konum Erişimi',
+                  subtitle: 'Konumunuzu paylaşmak için',
+                  isEnabled: _locationEnabled,
+                  onTap: _requestLocation,
                 ),
                 const SizedBox(height: 16),
-                _buildToggleItem(
-                  'Uygulama üstünde',
-                  _overlayEnabled,
-                      (val) => setState(() => _overlayEnabled = val),
+                _buildPermissionItem(
+                  icon: Icons.notifications_active,
+                  title: 'Bildirim İzni',
+                  subtitle: 'Acil uyarıları almak için',
+                  isEnabled: _notificationEnabled,
+                  onTap: _requestNotification,
                 ),
 
                 const Spacer(),
@@ -105,19 +157,22 @@ class _PermissionScreenState extends State<PermissionScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () async {
-                      await _requestPermissions();
-                      if (!mounted) return;
-                      // MeshService removed - using NativeMeshService in DashboardScreen
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const UserSetupScreen(),
-                        ),
-                      );
+                    onPressed: () {
+                      if (_allPermissionsGranted) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const UserSetupScreen(),
+                          ),
+                        );
+                      } else {
+                        _showPermissionRequired();
+                      }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
+                      backgroundColor: _allPermissionsGranted
+                          ? AppColors.accent
+                          : Colors.grey.shade400,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(30),
@@ -156,43 +211,75 @@ class _PermissionScreenState extends State<PermissionScreen> {
       width: active ? 20 : 8,
       height: 8,
       decoration: BoxDecoration(
-        color: active ? AppColors.accent : Colors.white.withValues(alpha: 0.4),
+        color: active ? AppColors.accent : Colors.white.withOpacity(0.4),
         borderRadius: BorderRadius.circular(4),
       ),
     );
   }
 
-  Widget _buildToggleItem(
-      String title,
-      bool value,
-      ValueChanged<bool> onChanged,
-      ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: AppColors.primaryEnd,
+  Widget _buildPermissionItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool isEnabled,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: isEnabled ? null : onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isEnabled ? Colors.green : Colors.grey.shade300,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: isEnabled ? Colors.green.shade100 : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                color: isEnabled ? Colors.green : AppColors.primaryEnd,
+                size: 24,
+              ),
             ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeColor: AppColors.accent,
-            activeTrackColor: AppColors.accent.withValues(alpha: 0.5),
-            inactiveThumbColor: Colors.white,
-            inactiveTrackColor: AppColors.primaryEnd.withValues(alpha: 0.3),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.poppins(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primaryEnd,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              isEnabled ? Icons.check_circle : Icons.circle_outlined,
+              color: isEnabled ? Colors.green : Colors.grey.shade400,
+              size: 28,
+            ),
+          ],
+        ),
       ),
     );
   }

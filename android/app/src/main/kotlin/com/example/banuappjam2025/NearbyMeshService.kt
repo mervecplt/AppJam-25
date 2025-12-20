@@ -367,6 +367,52 @@ class NearbyMeshService : Service() {
     
     fun getConnectedCount(): Int = connectedEndpoints.size
     
+    fun getConnectedDevices(): List<Map<String, String>> {
+        return connectedEndpoints.map { (endpointId, name) ->
+            val userName = name.substringBefore("_")
+            mapOf(
+                "endpointId" to endpointId,
+                "userName" to userName,
+                "fullName" to name
+            )
+        }
+    }
+    
+    fun sendDirectMessage(endpointId: String, jsonPayload: String): Boolean {
+        if (!connectedEndpoints.containsKey(endpointId)) {
+            Log.e(TAG, "❌ Cannot send to unknown endpoint: $endpointId")
+            return false
+        }
+        
+        val payload = Payload.fromBytes(jsonPayload.toByteArray(StandardCharsets.UTF_8))
+        
+        return try {
+            connectionsClient?.sendPayload(endpointId, payload)
+                ?.addOnSuccessListener {
+                    Log.d(TAG, "✅ Message sent to $endpointId")
+                }
+                ?.addOnFailureListener { e ->
+                    Log.e(TAG, "❌ Failed to send message to $endpointId: ${e.message}")
+                }
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Exception sending message: ${e.message}")
+            false
+        }
+    }
+    
+    fun broadcastChatMessage(jsonPayload: String) {
+        Log.d(TAG, "📢 Broadcasting chat message to ${connectedEndpoints.size} peers")
+        val payload = Payload.fromBytes(jsonPayload.toByteArray(StandardCharsets.UTF_8))
+        
+        for (endpointId in connectedEndpoints.keys) {
+            connectionsClient?.sendPayload(endpointId, payload)
+                ?.addOnFailureListener { e ->
+                    Log.e(TAG, "❌ Failed to broadcast to $endpointId: ${e.message}")
+                }
+        }
+    }
+    
     private fun showAlertNotificationAndLaunchApp(data: Map<String, Any>) {
         val sender = data["sender"] as? String ?: "Unknown"
         

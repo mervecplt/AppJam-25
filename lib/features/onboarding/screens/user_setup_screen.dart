@@ -18,10 +18,25 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
   final String _deviceId = const Uuid().v4();
 
   Future<void> _completeSetup() async {
-    if (_nameController.text.isEmpty) return;
+    if (_nameController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lütfen adınızı ve soyadınızı girin!',
+            style: GoogleFonts.poppins(),
+          ),
+          backgroundColor: Colors.red.shade600,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(AppConstants.keyUserName, _nameController.text);
+    await prefs.setString(
+      AppConstants.keyUserName,
+      _nameController.text.trim(),
+    );
     await prefs.setString(AppConstants.keyDeviceId, _deviceId);
     await prefs.setBool(AppConstants.keyIsSetupComplete, true);
 
@@ -49,7 +64,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
 
                 // Title
                 Text(
-                  'Devam etmek için gerekli\nizinleri ver:',
+                  'Kullanıcı Bilgilerinizi\nGirin',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
                     fontSize: 22,
@@ -61,91 +76,118 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
 
                 const SizedBox(height: 50),
 
-                // User ID field (read-only)
+                // User ID field (read-only) - styled
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.3),
+                      width: 1,
+                    ),
                   ),
                   child: Row(
                     children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.fingerprint,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Kullanıcı Id',
+                              'Cihaz Kimliği',
                               style: GoogleFonts.poppins(
                                 fontSize: 11,
-                                color: Colors.grey.shade600,
+                                color: Colors.white70,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             Text(
-                              _deviceId.length > 30
-                                  ? '${_deviceId.substring(0, 30)}...'
-                                  : _deviceId,
+                              _deviceId.substring(0, 8).toUpperCase(),
                               style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: AppColors.primaryEnd,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 16,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1,
                               ),
                             ),
                           ],
                         ),
                       ),
                       Icon(
-                        Icons.cancel_outlined,
-                        color: Colors.grey.shade400,
+                        Icons.lock_outline,
+                        color: Colors.white.withOpacity(0.5),
                         size: 20,
                       ),
                     ],
                   ),
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Username field (editable)
+                // Name field (editable) - proper textbox styling
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 8,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.person_outline,
+                          color: AppColors.accent,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Kullanıcı adı',
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: Colors.grey.shade600,
-                              ),
+                        child: TextField(
+                          controller: _nameController,
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            color: AppColors.primaryEnd,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: 'Ad Soyad',
+                            hintStyle: GoogleFonts.poppins(
+                              fontSize: 16,
+                              color: Colors.grey.shade400,
                             ),
-                            TextField(
-                              controller: _nameController,
-                              style: GoogleFonts.poppins(
-                                fontSize: 15,
-                                color: AppColors.primaryEnd,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                              ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 16,
                             ),
-                          ],
+                          ),
                         ),
                       ),
                       GestureDetector(
@@ -154,6 +196,36 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
                           Icons.cancel_outlined,
                           color: Colors.grey.shade400,
                           size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Info text
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Colors.white.withOpacity(0.7),
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Bu isim acil durumlarda kurtarma ekiplerine gösterilecektir.',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: Colors.white.withOpacity(0.7),
+                          ),
                         ),
                       ),
                     ],
@@ -214,7 +286,7 @@ class _UserSetupScreenState extends State<UserSetupScreen> {
       width: active ? 20 : 8,
       height: 8,
       decoration: BoxDecoration(
-        color: active ? AppColors.accent : Colors.white.withValues(alpha: 0.4),
+        color: active ? AppColors.accent : Colors.white.withOpacity(0.4),
         borderRadius: BorderRadius.circular(4),
       ),
     );

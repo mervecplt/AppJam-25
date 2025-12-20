@@ -10,6 +10,9 @@ import '../../../core/services/native_mesh_service.dart';
 import '../../../core/services/gateway_service.dart';
 import '../../../core/models/mesh_message.dart';
 
+// Map caching will be implemented with a simpler approach
+// flutter_map_tile_caching has API compatibility issues
+
 class HelpFormScreen extends StatefulWidget {
   const HelpFormScreen({super.key});
 
@@ -123,6 +126,18 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
     }
   }
 
+  void _openDetailedMap() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetailedMapScreen(
+          currentLocation: _currentLocation,
+          helpRequests: _gateway.helpRequests,
+        ),
+      ),
+    );
+  }
+
   List<Marker> _buildHelpMarkers() {
     final markers = <Marker>[];
 
@@ -231,42 +246,76 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
 
                 const SizedBox(height: 20),
 
-                // Map
+                // Map - Double tap to open detailed view
                 Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: _isLoadingLocation
-                          ? const Center(child: CircularProgressIndicator())
-                          : FlutterMap(
-                              mapController: _mapController,
-                              options: MapOptions(
-                                initialCenter: defaultLocation,
-                                initialZoom: 14,
-                                minZoom: 3,
-                                maxZoom: 18,
+                  child: GestureDetector(
+                    onDoubleTap: _openDetailedMap,
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: _isLoadingLocation
+                                ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : FlutterMap(
+                                    mapController: _mapController,
+                                    options: MapOptions(
+                                      initialCenter: defaultLocation,
+                                      initialZoom: 14,
+                                      minZoom: 3,
+                                      maxZoom: 18,
+                                    ),
+                                    children: [
+                                      TileLayer(
+                                        urlTemplate:
+                                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                        userAgentPackageName:
+                                            'com.example.banuappjam2025',
+                                      ),
+                                      MarkerLayer(
+                                        markers: [
+                                          ..._buildHelpMarkers(),
+                                          if (_buildUserMarker() != null)
+                                            _buildUserMarker()!,
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                        // Hint overlay
+                        Positioned(
+                          bottom: 10,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
                               ),
-                              children: [
-                                TileLayer(
-                                  urlTemplate:
-                                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                  userAgentPackageName:
-                                      'com.example.banuappjam2025',
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.6),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '📍 Detay için çift tıklayın',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: Colors.white,
                                 ),
-                                MarkerLayer(
-                                  markers: [
-                                    ..._buildHelpMarkers(),
-                                    if (_buildUserMarker() != null)
-                                      _buildUserMarker()!,
-                                  ],
-                                ),
-                              ],
+                              ),
                             ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -379,6 +428,413 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+// Detailed Full Screen Map
+class DetailedMapScreen extends StatefulWidget {
+  final LatLng? currentLocation;
+  final List<MeshMessage> helpRequests;
+
+  const DetailedMapScreen({
+    super.key,
+    this.currentLocation,
+    required this.helpRequests,
+  });
+
+  @override
+  State<DetailedMapScreen> createState() => _DetailedMapScreenState();
+}
+
+class _DetailedMapScreenState extends State<DetailedMapScreen> {
+  final MapController _mapController = MapController();
+  MeshMessage? _selectedRequest;
+
+  double _calculateDistance(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    return Geolocator.distanceBetween(lat1, lon1, lat2, lon2) / 1000; // km
+  }
+
+  String _formatTime(int timestamp) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final diff = (now - timestamp) / 1000 / 60; // minutes
+    if (diff < 1) return 'Az önce';
+    if (diff < 60) return '${diff.floor()} dk önce';
+    return '${(diff / 60).floor()} saat önce';
+  }
+
+  List<Marker> _buildMarkers() {
+    final markers = <Marker>[];
+
+    // Help request markers
+    for (final request in widget.helpRequests) {
+      if (!request.hasLocation) continue;
+
+      final isSelected = _selectedRequest?.id == request.id;
+
+      markers.add(
+        Marker(
+          point: LatLng(request.latitude!, request.longitude!),
+          width: isSelected ? 70 : 50,
+          height: isSelected ? 70 : 50,
+          child: GestureDetector(
+            onTap: () {
+              setState(() {
+                _selectedRequest = _selectedRequest?.id == request.id
+                    ? null
+                    : request;
+              });
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              decoration: BoxDecoration(
+                color: Colors.red.shade600,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? Colors.yellow : Colors.white,
+                  width: isSelected ? 4 : 3,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: isSelected
+                        ? Colors.red.withOpacity(0.6)
+                        : Colors.black.withOpacity(0.3),
+                    blurRadius: isSelected ? 16 : 8,
+                    spreadRadius: isSelected ? 4 : 0,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.warning,
+                  color: Colors.white,
+                  size: isSelected ? 36 : 24,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // User location marker
+    if (widget.currentLocation != null) {
+      markers.add(
+        Marker(
+          point: widget.currentLocation!,
+          width: 60,
+          height: 60,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.blue.shade600,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 4),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.blue.withOpacity(0.5),
+                  blurRadius: 16,
+                  spreadRadius: 6,
+                ),
+              ],
+            ),
+            child: const Center(
+              child: Icon(Icons.person, color: Colors.white, size: 32),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return markers;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final defaultLocation =
+        widget.currentLocation ?? const LatLng(39.9334, 32.8597);
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          // Full screen map
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: defaultLocation,
+              initialZoom: 13,
+              minZoom: 3,
+              maxZoom: 18,
+              onTap: (_, __) {
+                setState(() => _selectedRequest = null);
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.banuappjam2025',
+              ),
+              MarkerLayer(markers: _buildMarkers()),
+            ],
+          ),
+
+          // Top bar with back button and title
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.2),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(Icons.arrow_back, size: 24),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.warning, color: Colors.red.shade600),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${widget.helpRequests.length} Yardım Çağrısı',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Selected request info card
+          if (_selectedRequest != null)
+            Positioned(
+              bottom: 20,
+              left: 16,
+              right: 16,
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.15),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.sos,
+                            color: Colors.red.shade700,
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _selectedRequest!.sender,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Yardım istiyor!',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  color: Colors.red.shade600,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => setState(() => _selectedRequest = null),
+                          child: const Icon(Icons.close, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildInfoItem(
+                            icon: Icons.access_time,
+                            label: 'Süre',
+                            value: _formatTime(_selectedRequest!.timestamp),
+                          ),
+                        ),
+                        if (widget.currentLocation != null &&
+                            _selectedRequest!.hasLocation)
+                          Expanded(
+                            child: _buildInfoItem(
+                              icon: Icons.straighten,
+                              label: 'Uzaklık',
+                              value:
+                                  '${_calculateDistance(widget.currentLocation!.latitude, widget.currentLocation!.longitude, _selectedRequest!.latitude!, _selectedRequest!.longitude!).toStringAsFixed(1)} km',
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          size: 16,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${_selectedRequest!.latitude!.toStringAsFixed(4)}, ${_selectedRequest!.longitude!.toStringAsFixed(4)}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // Legend
+          Positioned(
+            bottom: _selectedRequest != null ? 220 : 20,
+            right: 16,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildLegendItem(Colors.red.shade600, 'Yardım Çağrısı'),
+                  const SizedBox(height: 8),
+                  _buildLegendItem(Colors.blue.shade600, 'Senin Konumun'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoItem({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: Colors.grey.shade600),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                color: Colors.grey.shade500,
+              ),
+            ),
+            Text(
+              value,
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLegendItem(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(label, style: GoogleFonts.poppins(fontSize: 12)),
+      ],
     );
   }
 }
