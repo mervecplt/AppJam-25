@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -38,7 +39,10 @@ class DatabaseHelper {
         is_synced INTEGER,
         role INTEGER,
         status INTEGER,
-        ttl INTEGER
+        ttl INTEGER,
+        email1 TEXT,
+        email2 TEXT,
+        email3 TEXT
       )
     ''');
   }
@@ -53,6 +57,32 @@ class DatabaseHelper {
   Future<int> insertMessage(Map<String, dynamic> row) async {
     // Role kontrolü: Eğer role 0 ise veritabanına ekleme
     if (row['role'] == 0) {
+      // burada email 1-2-3 e {name} güvendedir maili atılacak
+        final List<String> emails = [];
+        if (row['email1'] != null && row['email1'].toString().isNotEmpty) emails.add(row['email1']);
+        if (row['email2'] != null && row['email2'].toString().isNotEmpty) emails.add(row['email2']);
+        if (row['email3'] != null && row['email3'].toString().isNotEmpty) emails.add(row['email3']);
+
+        if (emails.isNotEmpty) {
+          final String name = row['name'] ?? 'Kullanıcı';
+          final Uri emailLaunchUri = Uri(
+            scheme: 'mailto',
+            path: emails.join(','),
+            queryParameters: {
+              'subject': '$name Güvende',
+              'body': '$name güvendedir.',
+            },
+          );
+
+          try {
+            if (await canLaunchUrl(emailLaunchUri)) {
+              await launchUrl(emailLaunchUri);
+            }
+          } catch (e) {
+            // Hata durumunda loglanabilir
+            print('Email gönderilemedi: $e');
+          }
+        }
       return -1;
     }
     Database db = await database;

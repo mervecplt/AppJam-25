@@ -46,7 +46,11 @@ class _MessageAppState extends State<MessageApp> {
       'is_synced': 0, // false (0)
       'role': randomRole,
       'status': 0,     // false (0)
-      'ttl': timestamp + (24 * 60 * 60 * 1000) // 24 saat TTL
+      'ttl': timestamp + (24 * 60 * 60 * 1000), // 24 saat TTL
+      'email1': 'ornek1@email.com',
+      'email2': 'ornek2@email.com',
+      'email3': 'ornek3@email.com',
+      'name': 'Banu'
     });
 
     if (mounted) {
