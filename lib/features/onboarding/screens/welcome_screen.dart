@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:animate_do/animate_do.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import 'permission_screen.dart';
@@ -12,56 +11,97 @@ class WelcomeScreen extends StatelessWidget {
     return Scaffold(
       body: Container(
         width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1E1E1E), Color(0xFF000000)],
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            FadeInDown(
-              child: const Icon(
-                Icons.supervised_user_circle_outlined, // Placeholder for a logo
-                size: 100,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 40),
-            FadeInUp(
-              delay: const Duration(milliseconds: 200),
-              child: Text(
-                'WELCOME',
-                style: GoogleFonts.outfit(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            FadeInUp(
-              delay: const Duration(milliseconds: 400),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Text(
-                  'Off-grid emergency communication network.\nStay connected when it matters most.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.outfit(
-                    fontSize: 16,
-                    color: AppColors.textSecondary,
+        height: double.infinity,
+        decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 40),
+            child: Column(
+              children: [
+                const Spacer(flex: 2),
+
+                // Logo Container (white rounded square with LifeLink logo)
+                Container(
+                  width: 160,
+                  height: 160,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Image.asset(
+                      'assets/images/lifelink_logo.png',
+                      width: 160,
+                      height: 160,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const Spacer(),
-            FadeInUp(
-              delay: const Duration(milliseconds: 600),
-              child: Padding(
-                padding: const EdgeInsets.all(40.0),
-                child: SizedBox(
+
+                const SizedBox(height: 50),
+
+                // Title
+                Text(
+                  'LifeLink',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                
+                const SizedBox(height: 8),
+                
+                Text(
+                  'Afet Yardım Ağı',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Subtitle
+                Text(
+                  'Uygulamayı kurmaya devam etmek için ileri\ntuşuna basınız.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: Colors.white.withValues(alpha: 0.8),
+                    height: 1.5,
+                  ),
+                ),
+
+                const Spacer(flex: 2),
+
+                // Progress dots
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _buildDot(true),
+                    const SizedBox(width: 8),
+                    _buildDot(false),
+                    const SizedBox(width: 8),
+                    _buildDot(false),
+                  ],
+                ),
+
+                const SizedBox(height: 30),
+
+                // İLERİ Button
+                SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () {
@@ -73,25 +113,47 @@ class WelcomeScreen extends StatelessWidget {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(30),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      elevation: 4,
                     ),
-                    child: Text(
-                      'GET STARTED',
-                      style: GoogleFonts.outfit(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'İLERİ',
+                          style: GoogleFonts.poppins(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Icon(Icons.arrow_forward, size: 22),
+                      ],
                     ),
                   ),
                 ),
-              ),
+
+                const SizedBox(height: 40),
+              ],
             ),
-          ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildDot(bool active) {
+    return Container(
+      width: active ? 20 : 8,
+      height: 8,
+      decoration: BoxDecoration(
+        color: active ? AppColors.accent : Colors.white.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(4),
       ),
     );
   }
