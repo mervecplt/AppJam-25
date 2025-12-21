@@ -3,7 +3,7 @@ Write-Host "QUICK DEPLOY STARTING..." -ForegroundColor Green
 Write-Host ""
 
 # ADB cihazlari bul
-$adbOutput = C:\Users\malidev\Downloads\scrcpy-win64-v3.3.3\adb.exe devices
+$adbOutput = adb devices
 $lines = $adbOutput -split "`n"
 
 $deviceIds = @()

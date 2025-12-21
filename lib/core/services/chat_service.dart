@@ -1,15 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../constants/app_constants.dart';
 import '../models/chat_message.dart';
 import 'local_database_service.dart';
 import 'native_mesh_service.dart';
 
-/// P2P Chat Service
-/// - Mesh üzerinden mesaj gönderme/alma
-/// - Mesaj durumu takibi
-/// - Görüldü/Gönderildi bildirimleri
 class ChatService {
   static final ChatService _instance = ChatService._internal();
   factory ChatService() => _instance;
@@ -24,23 +20,27 @@ class ChatService {
   final Map<String, ConnectedDevice> _connectedDevices = {};
   final Map<String, List<ChatMessage>> _conversations = {};
 
-  // Callbacks
+  final Map<String, String> _endpointToUserId = {};
+  final Map<String, String> _userIdToEndpoint = {};
+
   Function(ChatMessage)? onMessageReceived;
   Function(String, MessageStatus)? onStatusUpdated;
   Function(ConnectedDevice)? onDeviceConnected;
   Function(String)? onDeviceDisconnected;
 
   Map<String, ConnectedDevice> get connectedDevices => _connectedDevices;
+  
+  String? getEndpointForUser(String userId) => _userIdToEndpoint[userId];
+  String? getUserIdForEndpoint(String endpointId) => _endpointToUserId[endpointId];
 
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
-    _myUserId = prefs.getString('device_id') ?? 'unknown';
-    _myUserName = prefs.getString('user_name') ?? 'Kullanıcı';
+    _myUserId = prefs.getString(AppConstants.keyDeviceId) ?? 'unknown';
+    _myUserName = prefs.getString(AppConstants.keyUserName) ?? 'Kullanici';
 
-    debugPrint('💬 ChatService initialized: $_myUserName ($_myUserId)');
+    _mesh.onChatMessageReceived = handleIncomingMessage;
   }
 
-  /// Mesh'ten gelen mesajı işle
   void handleIncomingMessage(String fromEndpoint, Map<String, dynamic> data) {
     final type = data['type'] as String?;
 
@@ -61,10 +61,8 @@ class ChatService {
   ) async {
     final message = ChatMessage.fromJson(data, isMe: false);
 
-    // Veritabanına kaydet
     await _db.insertMessage(message);
 
-    // Conversation'ı güncelle
     await _db.updateConversation(
       message.senderId,
       message.senderName,
@@ -73,36 +71,34 @@ class ChatService {
     );
     await _db.incrementUnread(message.senderId);
 
-    // Memory'deki listeye ekle
     _conversations[message.senderId] ??= [];
     _conversations[message.senderId]!.add(message);
 
-    // Callback
-    onMessageReceived?.call(message);
+    if (onMessageReceived != null) {
+      onMessageReceived?.call(message);
+    } else {
+      _showMessageNotification(message);
+    }
 
-    // Delivered ACK gönder
     _sendAck(message.id, fromEndpoint, MessageStatus.delivered);
-
-    debugPrint(
-      '📩 Message received from ${message.senderName}: ${message.content}',
-    );
+  }
+  
+  void _showMessageNotification(ChatMessage message) {
+    // Notification would be shown here
   }
 
   void _handleAck(Map<String, dynamic> data) async {
     final messageId = data['messageId'] as String?;
-    final statusIndex = data['status'] as int?;
+    final statusValue = data['status'];
 
-    if (messageId == null || statusIndex == null) return;
-
+    if (messageId == null || statusValue == null) return;
+    
+    final statusIndex = statusValue is num ? statusValue.toInt() : 1;
     final status = MessageStatus.values[statusIndex];
 
-    // Veritabanını güncelle
     await _db.updateMessageStatus(messageId, status);
 
-    // Callback
     onStatusUpdated?.call(messageId, status);
-
-    debugPrint('✅ Message $messageId status: $status');
   }
 
   void _handleSeen(Map<String, dynamic> data) async {
@@ -114,20 +110,24 @@ class ChatService {
   }
 
   void _handleDeviceInfo(String endpointId, Map<String, dynamic> data) {
+    final userId = data['userId'] as String? ?? endpointId;
+    final deviceName = data['deviceName'] as String? ?? 'Cihaz';
+    
     final device = ConnectedDevice(
       endpointId: endpointId,
-      deviceName: data['deviceName'] as String? ?? 'Cihaz',
-      userId: data['userId'] as String? ?? endpointId,
+      deviceName: deviceName,
+      userId: userId,
       connectedAt: DateTime.now().millisecondsSinceEpoch,
     );
 
+    _endpointToUserId[endpointId] = userId;
+    _userIdToEndpoint[userId] = endpointId;
+    _userIdToEndpoint[endpointId] = endpointId;
+
     _connectedDevices[endpointId] = device;
     onDeviceConnected?.call(device);
-
-    debugPrint('🔗 Device connected: ${device.deviceName}');
   }
 
-  /// Mesaj gönder
   Future<ChatMessage> sendMessage(
     String receiverId,
     String receiverName,
@@ -145,10 +145,8 @@ class ChatService {
       isMe: true,
     );
 
-    // Veritabanına kaydet
     await _db.insertMessage(message);
 
-    // Conversation güncelle
     await _db.updateConversation(
       receiverId,
       receiverName,
@@ -156,14 +154,14 @@ class ChatService {
       message.timestamp,
     );
 
-    // Memory'e ekle
     _conversations[receiverId] ??= [];
     _conversations[receiverId]!.add(message);
 
-    // Mesh üzerinden gönder
+    final endpointId = _userIdToEndpoint[receiverId] ?? receiverId;
+    
     try {
       final success = await _mesh.sendDirectMessage(
-        receiverId,
+        endpointId,
         jsonEncode(message.toJson()),
       );
 
@@ -179,7 +177,6 @@ class ChatService {
     } catch (e) {
       message.status = MessageStatus.failed;
       await _db.updateMessageStatus(message.id, MessageStatus.failed);
-      debugPrint('❌ Send failed: $e');
     }
 
     return message;
@@ -194,7 +191,6 @@ class ChatService {
     _mesh.sendDirectMessage(toEndpoint, jsonEncode(ack));
   }
 
-  /// Görüldü gönder
   Future<void> markAsSeen(String messageId, String senderEndpoint) async {
     await _db.updateMessageStatus(messageId, MessageStatus.seen);
 
@@ -202,7 +198,6 @@ class ChatService {
     _mesh.sendDirectMessage(senderEndpoint, jsonEncode(seen));
   }
 
-  /// Cihaz bilgisi gönder (bağlantı kurulduğunda)
   Future<void> announceDevice(String toEndpoint) async {
     final info = {
       'type': 'DEVICE_INFO',
@@ -212,24 +207,36 @@ class ChatService {
     await _mesh.sendDirectMessage(toEndpoint, jsonEncode(info));
   }
 
-  /// Conversation'daki mesajları getir
   Future<List<ChatMessage>> getMessages(String peerId) async {
-    if (_conversations.containsKey(peerId)) {
-      return _conversations[peerId]!;
+    final userId = _endpointToUserId[peerId] ?? peerId;
+    final endpointId = _userIdToEndpoint[peerId] ?? peerId;
+    
+    final messagesByPeerId = await _db.getMessages(peerId);
+    final messagesByUserId = peerId != userId ? await _db.getMessages(userId) : <ChatMessage>[];
+    final messagesByEndpoint = peerId != endpointId ? await _db.getMessages(endpointId) : <ChatMessage>[];
+    
+    final allMessages = <String, ChatMessage>{};
+    for (final msg in [...messagesByPeerId, ...messagesByUserId, ...messagesByEndpoint]) {
+      allMessages[msg.id] = msg;
     }
-
-    final messages = await _db.getMessages(peerId);
+    
+    final messages = allMessages.values.toList()
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    
     _conversations[peerId] = messages;
     return messages;
   }
 
-  /// Okunmamış mesaj sayısını sıfırla
   Future<void> clearUnread(String peerId) async {
     await _db.clearUnread(peerId);
   }
 
-  /// Cihaz bağlantısı koptuğunda
   void onDeviceDisconnectedHandler(String endpointId) {
+    final userId = _endpointToUserId.remove(endpointId);
+    if (userId != null) {
+      _userIdToEndpoint.remove(userId);
+    }
+    
     _connectedDevices.remove(endpointId);
     onDeviceDisconnected?.call(endpointId);
   }

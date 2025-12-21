@@ -4,10 +4,11 @@ class MeshMessage {
   final String type;
   final String code;
   final String sender;
-  final String? target; // Hedef kullanıcı (KURTARILDI mesajları için)
-  final String? refId; // Referans mesaj ID (hangi yardım talebine cevap)
-  final double? latitude; // GPS enlem
-  final double? longitude; // GPS boylam
+  final String? userId; // Device ID for reliable identification
+  final String? target;
+  final String? refId;
+  final double? latitude;
+  final double? longitude;
   final int timestamp;
   final int ttlSeconds;
   final Map<String, dynamic>? metadata;
@@ -17,6 +18,7 @@ class MeshMessage {
     required this.type,
     required this.code,
     required this.sender,
+    this.userId,
     this.target,
     this.refId,
     this.latitude,
@@ -26,7 +28,6 @@ class MeshMessage {
     this.metadata,
   });
 
-  // GPS koordinatları var mı?
   bool get hasLocation => latitude != null && longitude != null;
 
   // JSON'dan oluştur
@@ -36,6 +37,7 @@ class MeshMessage {
       type: json['type'] as String? ?? 'UNKNOWN',
       code: json['code'] as String? ?? '',
       sender: json['sender'] as String? ?? 'Bilinmeyen',
+      userId: json['userId'] as String?,
       target: json['target'] as String?,
       refId: json['refId'] as String?,
       latitude: (json['lat'] as num?)?.toDouble(),
@@ -54,6 +56,7 @@ class MeshMessage {
       'type': type,
       'code': code,
       'sender': sender,
+      if (userId != null) 'userId': userId,
       if (target != null) 'target': target,
       if (refId != null) 'refId': refId,
       if (latitude != null) 'lat': latitude,

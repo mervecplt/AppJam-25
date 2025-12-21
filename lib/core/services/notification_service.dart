@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import '../utils/navigation_service.dart';
@@ -16,7 +15,6 @@ class NotificationService {
   Future<void> init() async {
     if (_initialized) return;
 
-    // Android settings
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -26,19 +24,16 @@ class NotificationService {
     await _notifications.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (response) {
-        debugPrint("Notification clicked: ${response.payload}");
-        // Navigate to alert screen when notification clicked
         if (response.payload == 'earthquake_alert') {
           NavigationService.triggerAlert();
         }
       },
     );
 
-    // Create high-priority notification channel for alerts
     const androidChannel = AndroidNotificationChannel(
-      'earthquake_alert',
-      'Deprem Uyarıları',
-      description: 'Kritik deprem uyarı bildirimleri',
+      'lifelink_alerts',
+      'LifeLink Uyarilari',
+      description: 'Kritik afet uyari bildirimleri',
       importance: Importance.max,
       playSound: true,
       enableVibration: true,
@@ -51,46 +46,61 @@ class NotificationService {
         ?.createNotificationChannel(androidChannel);
 
     _initialized = true;
-    debugPrint("NotificationService initialized");
   }
 
-  // Show a high-priority earthquake alert notification AND bring app to foreground
   Future<void> showEarthquakeAlert({String? senderName}) async {
-    // Use hide to avoid conflict
     const androidDetails = AndroidNotificationDetails(
       'earthquake_alert',
-      'Deprem Uyarıları',
-      channelDescription: 'Kritik deprem uyarı bildirimleri',
+      'Afet Uyarilari',
+      channelDescription: 'Kritik afet uyari bildirimleri',
       importance: Importance.max,
       priority: Priority.max,
-      fullScreenIntent: true, // Wakes screen on locked device
+      fullScreenIntent: true,
       category: AndroidNotificationCategory.alarm,
       playSound: true,
       enableVibration: true,
-      ongoing: true, // Cannot be dismissed
+      ongoing: true,
       autoCancel: false,
     );
 
     const notificationDetails = NotificationDetails(android: androidDetails);
 
-    const title = '🚨 DEPREM UYARISI!';
-    final body = senderName != null
-        ? '$senderName\'dan uyarı alındı. ÇÖMEL, KAPAN, TUTUN!'
-        : 'Deprem tespit edildi! ÇÖMEL, KAPAN, TUTUN!';
+    const title = 'Afet uyarısı!';
+    const body = 'Bolgenizde afet uyarısı tespit edildi. Güvende kalın!';
 
     await _notifications.show(
-      1, // Notification ID
+      1,
       title,
       body,
       notificationDetails,
       payload: 'earthquake_alert',
     );
 
-    // Also bring the app to foreground
     FlutterForegroundTask.launchApp();
   }
 
-  // Cancel the alert notification (when "GÜVENDEYİM" is pressed)
+  Future<void> showSimpleNotification({
+    required String title,
+    required String body,
+  }) async {
+    const androidDetails = AndroidNotificationDetails(
+      'general_notifications',
+      'Genel Bildirimler',
+      channelDescription: 'Genel uygulama bildirimleri',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+
+    const notificationDetails = NotificationDetails(android: androidDetails);
+
+    await _notifications.show(
+      DateTime.now().millisecondsSinceEpoch % 100000,
+      title,
+      body,
+      notificationDetails,
+    );
+  }
+
   Future<void> cancelAlertNotification() async {
     await _notifications.cancel(1);
   }

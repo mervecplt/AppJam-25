@@ -211,7 +211,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
       width: active ? 20 : 8,
       height: 8,
       decoration: BoxDecoration(
-        color: active ? AppColors.accent : Colors.white.withOpacity(0.4),
+        color: active ? AppColors.accent : Colors.white.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(4),
       ),
     );

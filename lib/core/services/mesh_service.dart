@@ -61,11 +61,7 @@ class MeshService {
     _deviceId = prefs.getString(AppConstants.keyDeviceId) ?? const Uuid().v4();
     _userName = prefs.getString(AppConstants.keyUserName) ?? "Unknown";
 
-    debugPrint("============== MESH INIT ==============");
-    debugPrint("👤 Device ID: $_deviceId");
-    debugPrint("👤 User Name: $_userName");
-    debugPrint("🕐 Session started: $_sessionStartTime");
-    debugPrint("=======================================");
+
 
     // Start caching location in background
     _startLocationCaching();
@@ -100,7 +96,8 @@ class MeshService {
       );
       _cachedLat = position.latitude;
       _cachedLon = position.longitude;
-      debugPrint("📍 Location: $_cachedLat, $_cachedLon");
+      _cachedLat = position.latitude;
+      _cachedLon = position.longitude;
     } catch (e) {
       // Silently fail - we have cached location
     }
@@ -108,7 +105,6 @@ class MeshService {
 
   // Start Advertising & Discovery
   Future<void> startMeshNetwork() async {
-    debugPrint("🌐 STARTING MESH NETWORK 🌐");
 
     // Start foreground service to keep running in background
     await ForegroundTaskService().startForegroundTask();
@@ -119,7 +115,6 @@ class MeshService {
       await Nearby().stopDiscovery();
       await Nearby().stopAllEndpoints();
     } catch (e) {
-      debugPrint("Cleanup error (ignored): $e");
     }
 
     // Clear internal state
@@ -143,9 +138,7 @@ class MeshService {
         onConnectionResult: _onConnectionResult,
         onDisconnected: _onDisconnected,
       );
-      debugPrint("Advertising started: $a (Name: $advertisingName)");
     } catch (e) {
-      debugPrint("Advertising error: $e");
     }
 
     // 2. Start Discovery
@@ -156,9 +149,7 @@ class MeshService {
         onEndpointFound: _onEndpointFound,
         onEndpointLost: _onEndpointLost,
       );
-      debugPrint("Discovery started: $d");
     } catch (e) {
-      debugPrint("Discovery error: $e");
     }
 
     // NOTE: Removed background retry timer - nearby_connections requires Activity context
@@ -176,12 +167,10 @@ class MeshService {
       await Nearby().stopDiscovery();
       await Nearby().stopAllEndpoints();
     } catch (e) {
-      debugPrint("Stop mesh error: $e");
     }
     _endpoints.clear();
     _connected.clear();
     _connecting.clear();
-    debugPrint("🛑 Mesh network stopped.");
   }
 
   // --- Emergency Logic ---
@@ -192,12 +181,9 @@ class MeshService {
   double? distanceToEpicenter; // in km
 
   Future<void> broadcastEmergencyAlert() async {
-    debugPrint("🚨 USER TRIGGERED EMERGENCY ALERT");
-
     // Use cached location for instant response
     final lat = _cachedLat;
     final lon = _cachedLon;
-    debugPrint("📍 Using cached location: $lat, $lon");
 
     final msgId = "${DateTime.now().millisecondsSinceEpoch}_$_deviceId";
     final payload = {
@@ -221,7 +207,6 @@ class MeshService {
   }
 
   void cancelAlertState() {
-    debugPrint("✅ Alert state cancelled locally.");
     _activeAlertPayload = null;
     epicenterLat = null;
     epicenterLon = null;
@@ -231,7 +216,6 @@ class MeshService {
   // --- Connection Logic ---
 
   void _onConnectionInitiated(String id, ConnectionInfo info) async {
-    debugPrint("🔗 Connection initiated: ${info.endpointName} ($id)");
     _endpoints[id] = info.endpointName;
 
     // ALWAYS Auto-accept
@@ -242,17 +226,14 @@ class MeshService {
         onPayloadTransferUpdate: (_, __) {},
       );
     } catch (e) {
-      debugPrint("Accept connection error: $e");
     }
   }
 
   void _onConnectionResult(String id, Status status) {
-    debugPrint("Connection result ($id): $status");
     _connecting.remove(id); // No longer connecting
 
     if (status == Status.CONNECTED) {
       _connected[id] = true;
-      debugPrint("✅ Connected to $id. Total: $connectedDeviceCount devices");
 
       // Send a SYNC message to confirm mutual connection
       _sendPayloadTo(id, {"type": "SYNC", "deviceCount": connectedDeviceCount});
@@ -261,7 +242,6 @@ class MeshService {
       // Alerts should only propagate when actually triggered by user
       // If we have an active alert, clear it since this is a fresh connection
       if (_activeAlertPayload != null) {
-        debugPrint("⚠️ Clearing stale active alert on new connection");
         _activeAlertPayload = null;
       }
     } else {
@@ -270,7 +250,6 @@ class MeshService {
   }
 
   void _onDisconnected(String id) {
-    debugPrint("⚠️ Disconnected: $id");
     _connected[id] = false;
     _connecting.remove(id);
   }
@@ -282,12 +261,10 @@ class MeshService {
     String endpointName,
     String serviceId,
   ) async {
-    debugPrint("👀 Endpoint found: $endpointName ($endpointId)");
     _endpoints[endpointId] = endpointName;
 
     // Already connected or connecting?
     if (_connected[endpointId] == true || _connecting.contains(endpointId)) {
-      debugPrint("Already connected or connecting to $endpointId. Skipping.");
       return;
     }
 
@@ -298,7 +275,7 @@ class MeshService {
 
     if (myFullName.compareTo(endpointName) > 0) {
       // I am the initiator
-      debugPrint("⚡ I will initiate connection to $endpointId");
+
 
       // Add random delay (50-250ms) to reduce collision probability
       final delay = _random.nextInt(200) + 50;
@@ -306,16 +283,12 @@ class MeshService {
 
       // Re-check state after delay
       if (_connected[endpointId] == true || _connecting.contains(endpointId)) {
-        debugPrint("State changed, aborting connection to $endpointId");
         return;
       }
 
       _tryConnect(endpointId, endpointName, retries: 3);
     } else {
       // Wait for them to initiate
-      debugPrint(
-        "⏳ Waiting for $endpointId to initiate (their name is 'larger')",
-      );
     }
   }
 
@@ -327,9 +300,7 @@ class MeshService {
     if (_connected[endpointId] == true) return;
 
     _connecting.add(endpointId);
-    debugPrint(
-      "🔌 Attempting connection to $endpointId (Retries left: $retries)",
-    );
+
 
     try {
       await Nearby().requestConnection(
@@ -339,17 +310,12 @@ class MeshService {
         onConnectionResult: _onConnectionResult,
         onDisconnected: _onDisconnected,
       );
-      debugPrint("✅ Connection request sent to $endpointId");
     } catch (e) {
-      debugPrint("❌ Request connection error: $e");
       _connecting.remove(endpointId);
 
       // Retry on failure
       if (retries > 0) {
         final retryDelay = _random.nextInt(500) + 300;
-        debugPrint(
-          "🔄 Retrying connection to $endpointId in ${retryDelay}ms...",
-        );
         await Future.delayed(Duration(milliseconds: retryDelay));
 
         // Final state check before retry
@@ -362,7 +328,6 @@ class MeshService {
   }
 
   void _onEndpointLost(String? id) {
-    debugPrint("Endpoint lost: $id");
     if (id != null) {
       _endpoints.remove(id);
       _connecting.remove(id);
@@ -378,11 +343,10 @@ class MeshService {
         .toList();
 
     if (targets.isEmpty) {
-      debugPrint("⚠️ No peers to broadcast to!");
       return;
     }
 
-    debugPrint("Broadcasting to ${targets.length} peers");
+
     for (final id in targets) {
       _sendPayloadTo(id, data);
     }
@@ -393,12 +357,10 @@ class MeshService {
       final jsonStr = jsonEncode(data);
       await Nearby().sendBytesPayload(id, utf8.encode(jsonStr));
     } catch (e) {
-      debugPrint("Send error ($id): $e");
     }
   }
 
   void _onPayloadReceived(String endId, Payload payload) async {
-    debugPrint("📦 Payload received from $endId");
     if (payload.type != PayloadType.BYTES) return;
 
     final bytes = payload.bytes;
@@ -406,37 +368,29 @@ class MeshService {
 
     try {
       final jsonStr = utf8.decode(bytes);
-      debugPrint("📝 Decoded JSON: $jsonStr");
 
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
       final msgType = data['type'] as String?;
 
       // SYNC messages don't have an ID, handle separately
       if (msgType == 'SYNC') {
-        debugPrint(
-          "📡 Received SYNC from peer: ${data['deviceCount']} devices",
-        );
         return; // Nothing to do, just acknowledgment
       }
 
       // For all other messages, require ID for deduplication
       final msgId = data['id'];
       if (msgId == null) {
-        debugPrint("⚠️ Message without ID, ignoring");
         return;
       }
 
       if (_seenMessageIds.contains(msgId)) {
-        debugPrint("♻️ Already seen message $msgId. Ignoring.");
         return;
       }
 
       _seenMessageIds.add(msgId);
-      debugPrint("📨 PROCESSING NEW MESSAGE: $data");
 
       if (msgType == 'ALERT') {
         // No timestamp validation - phones may have different times
-        debugPrint("❗ ALERT TYPE DETECTED. Triggering Alert...");
 
         // Extract epicenter location
         epicenterLat = (data['latitude'] as num?)?.toDouble();
@@ -455,11 +409,7 @@ class MeshService {
                 epicenterLon!,
               ) /
               1000; // Convert to km
-          debugPrint(
-            "📏 Distance to epicenter: ${distanceToEpicenter?.toStringAsFixed(1)} km",
-          );
         } else {
-          debugPrint("⚠️ Could not calculate distance (missing location)");
           distanceToEpicenter = null;
         }
 
@@ -472,11 +422,9 @@ class MeshService {
         _activeAlertPayload = data;
 
         // Relay to others
-        debugPrint("📢 Relaying Alert to others...");
         _relayToOthers(data, exceptId: endId);
       }
     } catch (e) {
-      debugPrint("❌ Payload parsing error: $e");
     }
   }
 

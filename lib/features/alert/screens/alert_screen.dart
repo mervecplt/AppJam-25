@@ -42,7 +42,6 @@ class _AlertScreenState extends State<AlertScreen>
   void dispose() {
     _pulseController.dispose();
     Vibration.cancel();
-    // Turn off flash if on
     if (_isFlashOn) {
       TorchLight.disableTorch();
     }
@@ -50,17 +49,14 @@ class _AlertScreenState extends State<AlertScreen>
   }
 
   void _closeAlert() {
-    debugPrint('✅ Alert closed - user is safe');
     NotificationService().cancelAlertNotification();
     NavigationService.closeAlert();
     Navigator.pop(context);
   }
 
   void _notSafe() {
-    debugPrint('⚠️ User is NOT safe - opening help form');
     NotificationService().cancelAlertNotification();
     NavigationService.closeAlert();
-    // Navigate to help form screen
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const HelpFormScreen()),
@@ -71,14 +67,6 @@ class _AlertScreenState extends State<AlertScreen>
     setState(() {
       _isWhistleOn = !_isWhistleOn;
     });
-
-    if (_isWhistleOn) {
-      debugPrint('🔊 Whistle ON - playing sound');
-      // TODO: Start playing whistle sound
-    } else {
-      debugPrint('🔇 Whistle OFF - stopping sound');
-      // TODO: Stop whistle sound
-    }
   }
 
   void _toggleFlash() async {
@@ -91,9 +79,8 @@ class _AlertScreenState extends State<AlertScreen>
       setState(() {
         _isFlashOn = !_isFlashOn;
       });
-      debugPrint(_isFlashOn ? '🔦 Flash ON' : '🔦 Flash OFF');
     } catch (e) {
-      debugPrint('❌ Flash error: $e');
+      // Flash error
     }
   }
 
@@ -102,13 +89,12 @@ class _AlertScreenState extends State<AlertScreen>
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: const Color(0xFFE53935), // Red background
+        backgroundColor: const Color(0xFFE53935),
         body: SafeArea(
           child: Column(
             children: [
               const Spacer(flex: 2),
 
-              // Warning icon in white circle
               Pulse(
                 infinite: true,
                 child: Container(
@@ -118,13 +104,20 @@ class _AlertScreenState extends State<AlertScreen>
                     shape: BoxShape.circle,
                     color: Colors.transparent,
                     border: Border.all(color: Colors.white, width: 6),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.blue.withValues(alpha: 0.4),
+                        blurRadius: 10,
+                        spreadRadius: 2,
+                      ),
+                    ],
                   ),
                   child: Center(
                     child: Container(
                       width: 100,
                       height: 90,
                       decoration: const BoxDecoration(
-                        color: Color(0xFFFFD54F), // Yellow
+                        color: Color(0xFFFFD54F),
                         borderRadius: BorderRadius.only(
                           topLeft: Radius.circular(8),
                           topRight: Radius.circular(8),
@@ -150,10 +143,9 @@ class _AlertScreenState extends State<AlertScreen>
 
               const SizedBox(height: 40),
 
-              // Location and magnitude text
               FadeInDown(
                 child: Text(
-                  "BALIKESİR'DE 3.5",
+                  "BALIKESIR'DE 3.5",
                   style: GoogleFonts.poppins(
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
@@ -183,7 +175,7 @@ class _AlertScreenState extends State<AlertScreen>
               FadeInDown(
                 delay: const Duration(milliseconds: 200),
                 child: Text(
-                  'GÜVENDE MİSİN?',
+                  'GUVENDE MISIN?',
                   style: GoogleFonts.poppins(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -195,7 +187,6 @@ class _AlertScreenState extends State<AlertScreen>
 
               const Spacer(flex: 2),
 
-              // Güvendeyim Button (cream/white)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 60),
                 child: SlideInUp(
@@ -204,7 +195,7 @@ class _AlertScreenState extends State<AlertScreen>
                     child: ElevatedButton(
                       onPressed: _closeAlert,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFF8E1), // Cream
+                        backgroundColor: const Color(0xFFFFF8E1),
                         foregroundColor: Colors.black87,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -213,7 +204,7 @@ class _AlertScreenState extends State<AlertScreen>
                         elevation: 4,
                       ),
                       child: Text(
-                        'Güvendeyim',
+                        'Guvendeyim',
                         style: GoogleFonts.poppins(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
@@ -226,7 +217,6 @@ class _AlertScreenState extends State<AlertScreen>
 
               const SizedBox(height: 16),
 
-              // Değilim Button (dark)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 60),
                 child: SlideInUp(
@@ -236,7 +226,7 @@ class _AlertScreenState extends State<AlertScreen>
                     child: ElevatedButton(
                       onPressed: _notSafe,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF424242), // Dark gray
+                        backgroundColor: const Color(0xFF424242),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -245,7 +235,7 @@ class _AlertScreenState extends State<AlertScreen>
                         elevation: 4,
                       ),
                       child: Text(
-                        'Değilim',
+                        'Degilim',
                         style: GoogleFonts.poppins(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
@@ -258,11 +248,9 @@ class _AlertScreenState extends State<AlertScreen>
 
               const Spacer(flex: 1),
 
-              // Whistle and Flash toggle buttons (centered at bottom)
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Whistle button
                   GestureDetector(
                     onTap: _toggleWhistle,
                     child: AnimatedContainer(
@@ -273,17 +261,17 @@ class _AlertScreenState extends State<AlertScreen>
                         shape: BoxShape.circle,
                         color: _isWhistleOn
                             ? const Color(0xFF4CAF50)
-                            : Colors.white.withOpacity(0.9),
+                            : Colors.white.withValues(alpha: 0.9),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
+                            color: Colors.black.withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),
                         ],
                       ),
                       child: Icon(
-                        Icons.sports_score, // Whistle icon
+                        Icons.sports_score,
                         size: 36,
                         color: _isWhistleOn
                             ? Colors.white
@@ -294,7 +282,6 @@ class _AlertScreenState extends State<AlertScreen>
 
                   const SizedBox(width: 30),
 
-                  // Flash button
                   GestureDetector(
                     onTap: _toggleFlash,
                     child: AnimatedContainer(
@@ -305,10 +292,10 @@ class _AlertScreenState extends State<AlertScreen>
                         shape: BoxShape.circle,
                         color: _isFlashOn
                             ? const Color(0xFF4CAF50)
-                            : Colors.white.withOpacity(0.9),
+                            : Colors.white.withValues(alpha: 0.9),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
+                            color: Colors.black.withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),

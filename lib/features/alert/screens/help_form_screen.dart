@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:torch_light/torch_light.dart';
@@ -30,6 +31,8 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
   bool _isLoadingLocation = true;
   bool _isSendingHelp = false;
 
+  StreamSubscription? _statusSubscription;
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +43,20 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
         if (mounted) setState(() {});
       },
     );
+    
+    // Listen for rescue status updates (P2P or Firebase)
+    _statusSubscription = _gateway.activeRequestStatusStream.listen((isActive) {
+      if (!isActive && mounted) {
+        setState(() => _isSendingHelp = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+           const SnackBar(
+             content: Text('MÜJDE! Yardım çağrınız kurtarıldı olarak güncellendi.'),
+             backgroundColor: Colors.green,
+             duration: Duration(seconds: 5),
+           ),
+        );
+      }
+    });
   }
 
   Future<void> _loadDeviceCount() async {
@@ -61,7 +78,6 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
         });
       }
     } catch (e) {
-      debugPrint('Location error: $e');
       if (mounted) {
         setState(() => _isLoadingLocation = false);
       }
@@ -70,6 +86,7 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
 
   @override
   void dispose() {
+    _statusSubscription?.cancel();
     if (_isFlashOn) {
       TorchLight.disableTorch();
     }
@@ -86,7 +103,7 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
       }
       setState(() => _isFlashOn = !_isFlashOn);
     } catch (e) {
-      debugPrint('Flash error: $e');
+      // Flash error
     }
   }
 
@@ -97,18 +114,46 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
 
     final prefs = await SharedPreferences.getInstance();
     final userName = prefs.getString('user_name') ?? 'Bilinmeyen';
+    final deviceId = prefs.getString('device_id') ?? 'unknown';
+    
+    // Aktif yardım talebi var mı kontrol et
+    final hasActiveRequest = prefs.getBool('active_help_request') ?? false;
+    
+    if (hasActiveRequest) {
+      setState(() => _isSendingHelp = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Yardim talebiniz aktif. Kurtarilana kadar yeni istek gonderemezsiniz.'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
 
+    // Use deviceId-based ID for reliable tracking (one active request per device)
+    final helpId = '${deviceId}_help';
+    
     final helpMsg = MeshMessage(
-      id: '${DateTime.now().millisecondsSinceEpoch}_help',
+      id: helpId,
       type: 'DURUM',
       code: 'YARDIM',
       sender: userName,
+      userId: deviceId,
       latitude: _currentLocation?.latitude,
       longitude: _currentLocation?.longitude,
       timestamp: DateTime.now().millisecondsSinceEpoch,
     );
 
     final success = await _gateway.sendToServer(helpMsg);
+    
+    // Başarılı gönderimde aktif talep olarak işaretle
+    if (success) {
+      await prefs.setBool('active_help_request', true);
+      await prefs.setString('active_help_request_id', helpMsg.id);
+    }
 
     setState(() => _isSendingHelp = false);
 
@@ -117,8 +162,8 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
         SnackBar(
           content: Text(
             success
-                ? '🆘 Yardım çağrısı gönderildi!'
-                : '⏳ Yardım çağrısı kuyruğa alındı (internet bekleniyor)',
+                ? 'Yardim cagrisi gonderildi!'
+                : 'Yardim cagrisi kuyruga alindi (internet bekleniyor)',
           ),
           backgroundColor: success ? Colors.green : Colors.orange,
         ),
@@ -156,7 +201,7 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
               border: Border.all(color: Colors.white, width: 3),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   blurRadius: 8,
                   offset: const Offset(0, 4),
                 ),
@@ -187,7 +232,7 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
           border: Border.all(color: Colors.white, width: 3),
           boxShadow: [
             BoxShadow(
-              color: Colors.blue.withOpacity(0.4),
+              color: Colors.blue.withValues(alpha: 0.4),
               blurRadius: 12,
               spreadRadius: 4,
             ),
@@ -199,6 +244,8 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
       ),
     );
   }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -302,11 +349,11 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.6),
+                                color: Colors.black.withValues(alpha: 0.6),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                '📍 Detay için çift tıklayın',
+                                'Detay icin cift tiklayin',
                                 style: GoogleFonts.poppins(
                                   fontSize: 12,
                                   color: Colors.white,
@@ -358,9 +405,7 @@ class _HelpFormScreenState extends State<HelpFormScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () {
-                      debugPrint('📖 Offline rehber! pressed');
-                    },
+                    onPressed: () {},
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: Colors.black87,
@@ -502,8 +547,8 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
                 boxShadow: [
                   BoxShadow(
                     color: isSelected
-                        ? Colors.red.withOpacity(0.6)
-                        : Colors.black.withOpacity(0.3),
+                        ? Colors.red.withValues(alpha: 0.6)
+                        : Colors.black.withValues(alpha: 0.3),
                     blurRadius: isSelected ? 16 : 8,
                     spreadRadius: isSelected ? 4 : 0,
                     offset: const Offset(0, 4),
@@ -537,7 +582,7 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
               border: Border.all(color: Colors.white, width: 4),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.blue.withOpacity(0.5),
+                  color: Colors.blue.withValues(alpha: 0.5),
                   blurRadius: 16,
                   spreadRadius: 6,
                 ),
@@ -598,12 +643,12 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
+                            color: Colors.black.withValues(alpha: 0.2),
                             blurRadius: 8,
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.arrow_back, size: 24),
+                      child: Icon(Icons.arrow_back, size: 24, color: Colors.black87),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -618,7 +663,7 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
                         borderRadius: BorderRadius.circular(30),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
+                            color: Colors.black.withValues(alpha: 0.1),
                             blurRadius: 8,
                           ),
                         ],
@@ -631,6 +676,7 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
                             '${widget.helpRequests.length} Yardım Çağrısı',
                             style: GoogleFonts.poppins(
                               fontWeight: FontWeight.w600,
+                              color: Colors.black87,
                             ),
                           ),
                         ],
@@ -655,7 +701,7 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
+                      color: Colors.black.withValues(alpha: 0.15),
                       blurRadius: 20,
                       offset: const Offset(0, 8),
                     ),
@@ -766,7 +812,7 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 8,
                   ),
                 ],
@@ -833,7 +879,14 @@ class _DetailedMapScreenState extends State<DetailedMapScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        Text(label, style: GoogleFonts.poppins(fontSize: 12)),
+        Text(
+          label, 
+          style: GoogleFonts.poppins(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Colors.black87,
+          ),
+        ),
       ],
     );
   }

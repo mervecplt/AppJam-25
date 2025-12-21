@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "406117381500",
+    "project_id": "appjam-9197e",
+    "storage_bucket": "appjam-9197e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:406117381500:android:823469cb556ffd21dca0f9",
+        "android_client_info": {
+          "package_name": "com.example.banuappjam2025"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEOD4uG5xAeIJpNNaYhunI5GkW93ySS8c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:406117381500:android:6b1bb5cb708eb147dca0f9",
+        "android_client_info": {
+          "package_name": "com.trycatchme.lifelink"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEOD4uG5xAeIJpNNaYhunI5GkW93ySS8c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

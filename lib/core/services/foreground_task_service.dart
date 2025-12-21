@@ -10,44 +10,35 @@ void startCallback() {
 class MeshTaskHandler extends TaskHandler {
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
-    debugPrint("🚀 Foreground task started - keeping app alive");
     // NOTE: We cannot call nearby_connections from here because it requires Activity context
     // The mesh network is managed from the app's foreground state
   }
 
   @override
   void onRepeatEvent(DateTime timestamp) {
-    debugPrint("🔄 Foreground task heartbeat - app is active in background");
     // NOTE: Cannot restart mesh from here - Activity must be active
     // This heartbeat just keeps the foreground service alive
   }
 
   @override
   Future<void> onDestroy(DateTime timestamp, bool isAppTerminated) async {
-    debugPrint(
-      "🛑 Foreground task destroyed (appTerminated: $isAppTerminated)",
-    );
   }
 
   @override
   void onReceiveData(Object data) {
-    debugPrint("📨 Foreground task received data: $data");
   }
 
   @override
   void onNotificationButtonPressed(String id) {
-    debugPrint("🔘 Notification button pressed: $id");
   }
 
   @override
   void onNotificationPressed() {
-    debugPrint("📲 Notification pressed - opening app");
     FlutterForegroundTask.launchApp();
   }
 
   @override
   void onNotificationDismissed() {
-    debugPrint("❌ Notification dismissed");
   }
 }
 
@@ -84,8 +75,6 @@ class ForegroundTaskService {
         allowWifiLock: true,
       ),
     );
-
-    debugPrint("✅ ForegroundTaskService initialized");
   }
 
   Future<bool> startForegroundTask() async {
@@ -93,7 +82,6 @@ class ForegroundTaskService {
     await init();
 
     if (await FlutterForegroundTask.isRunningService) {
-      debugPrint("⚠️ Foreground service already running");
       return true;
     }
 
@@ -104,13 +92,11 @@ class ForegroundTaskService {
       callback: startCallback,
     );
 
-    debugPrint("🚀 Started foreground service: $result");
     return true;
   }
 
   Future<void> stopForegroundTask() async {
     await FlutterForegroundTask.stopService();
-    debugPrint("🛑 Stopped foreground service");
   }
 
   Future<bool> isRunning() async {

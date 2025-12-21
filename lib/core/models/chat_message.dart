@@ -1,10 +1,10 @@
 /// Chat mesajı modeli - P2P chat için
 enum MessageStatus {
-  sending, // ⏳ Gönderiliyor
-  sent, // ✓ Gönderildi
-  delivered, // ✓✓ İletildi
-  seen, // 👁 Görüldü
-  failed, // ❌ Gönderilemedi
+  sending,
+  sent,
+  delivered,
+  seen,
+  failed,
 }
 
 class ChatMessage {
@@ -39,10 +39,13 @@ class ChatMessage {
     'content': content,
     'timestamp': timestamp,
     'status': status.index,
-    'type': 'CHAT', // Mesh message type
+    'type': 'CHAT',
   };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json, {bool isMe = false}) {
+    final timestampValue = json['timestamp'];
+    final statusValue = json['status'];
+    
     return ChatMessage(
       id: json['id'] as String,
       senderId: json['senderId'] as String? ?? '',
@@ -50,9 +53,10 @@ class ChatMessage {
       receiverId: json['receiverId'] as String? ?? '',
       receiverName: json['receiverName'] as String? ?? '',
       content: json['content'] as String? ?? '',
-      timestamp:
-          json['timestamp'] as int? ?? DateTime.now().millisecondsSinceEpoch,
-      status: MessageStatus.values[json['status'] as int? ?? 1],
+      timestamp: timestampValue is num 
+          ? timestampValue.toInt() 
+          : DateTime.now().millisecondsSinceEpoch,
+      status: MessageStatus.values[statusValue is num ? statusValue.toInt() : 1],
       isMe: isMe,
     );
   }
@@ -86,15 +90,15 @@ class ChatMessage {
   String get statusIcon {
     switch (status) {
       case MessageStatus.sending:
-        return '⏳';
+        return '...';
       case MessageStatus.sent:
-        return '✓';
+        return 'v';
       case MessageStatus.delivered:
-        return '✓✓';
+        return 'vv';
       case MessageStatus.seen:
-        return '👁';
+        return 'seen';
       case MessageStatus.failed:
-        return '❌';
+        return '!';
     }
   }
 

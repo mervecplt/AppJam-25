@@ -20,61 +20,28 @@ class WelcomeScreen extends StatelessWidget {
               children: [
                 const Spacer(flex: 2),
 
-                // Logo Container (white rounded square with meshaid icon)
+                // Logo Container (white rounded square with LifeLink logo)
                 Container(
-                  width: 140,
-                  height: 140,
+                  width: 160,
+                  height: 160,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Chat bubbles with signal icon
-                        SizedBox(
-                          height: 60,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.chat_bubble_outline,
-                                    size: 40,
-                                    color: AppColors.primaryEnd,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.chat_bubble_outline,
-                                    size: 40,
-                                    color: AppColors.primaryEnd,
-                                  ),
-                                ],
-                              ),
-                              Positioned(
-                                top: 0,
-                                child: Icon(
-                                  Icons.wifi,
-                                  size: 24,
-                                  color: AppColors.primaryEnd,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'meshaid',
-                          style: GoogleFonts.poppins(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.primaryEnd,
-                          ),
-                        ),
-                      ],
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Image.asset(
+                      'assets/images/lifelink_logo.png',
+                      width: 160,
+                      height: 160,
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
@@ -83,12 +50,24 @@ class WelcomeScreen extends StatelessWidget {
 
                 // Title
                 Text(
-                  'Peer to Peer Yardım Ağı',
+                  'LifeLink',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
-                    fontSize: 24,
+                    fontSize: 32,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
+                  ),
+                ),
+                
+                const SizedBox(height: 8),
+                
+                Text(
+                  'Afet Yardım Ağı',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white.withValues(alpha: 0.9),
                   ),
                 ),
 

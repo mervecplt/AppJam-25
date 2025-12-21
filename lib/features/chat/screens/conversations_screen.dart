@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
@@ -23,6 +24,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
   List<Map<String, dynamic>> _connectedDevices = [];
   List<Map<String, dynamic>> _conversations = [];
   bool _isLoading = true;
+  Timer? _refreshTimer;
 
   late TabController _tabController;
 
@@ -32,10 +34,20 @@ class _ConversationsScreenState extends State<ConversationsScreen>
     _tabController = TabController(length: 2, vsync: this);
     _loadData();
     _chatService.initialize();
+    
+    // Her 2 saniyede bir listeyi güncelle (yeni mesajlar için)
+    _refreshTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      _loadData();
+    });
   }
 
   Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+    if (!mounted) return;
+    
+    // İlk yüklemede loading göster, sonraki güncellemelerde gösterme
+    if (_isLoading) {
+      setState(() => _isLoading = true);
+    }
 
     // Bağlı cihazları al
     final devices = await _meshService.getConnectedDevices();
@@ -43,6 +55,8 @@ class _ConversationsScreenState extends State<ConversationsScreen>
     // Geçmiş konuşmaları al
     final convs = await _db.getConversations();
 
+    if (!mounted) return;
+    
     setState(() {
       _connectedDevices = devices;
       _conversations = convs;
@@ -61,6 +75,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -83,7 +98,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
@@ -108,7 +123,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(Icons.refresh, color: Colors.white),
@@ -122,7 +137,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.1),
+                  color: Colors.white.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: TabBar(
@@ -191,7 +206,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
             Icon(
               Icons.devices_other,
               size: 80,
-              color: Colors.white.withOpacity(0.3),
+              color: Colors.white.withValues(alpha: 0.3),
             ),
             const SizedBox(height: 16),
             Text(
@@ -222,6 +237,17 @@ class _ConversationsScreenState extends State<ConversationsScreen>
     final deviceName = device['userName'] ?? device['endpointId'] ?? 'Cihaz';
     final endpointId = device['endpointId'] ?? '';
     final isOnline = true; // Bağlı cihazlar zaten online
+    
+    // Bu cihazla olan son mesajı bul
+    String? lastMessage;
+    int unreadCount = 0;
+    for (final conv in _conversations) {
+      if (conv['peerId'] == endpointId) {
+        lastMessage = conv['lastMessage'] as String?;
+        unreadCount = conv['unreadCount'] as int? ?? 0;
+        break;
+      }
+    }
 
     return GestureDetector(
       onTap: () => _openChat(endpointId, deviceName),
@@ -233,7 +259,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -248,7 +274,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
                   width: 50,
                   height: 50,
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withOpacity(0.1),
+                    color: AppColors.accent.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(Icons.person, color: AppColors.accent, size: 28),
@@ -275,20 +301,44 @@ class _ConversationsScreenState extends State<ConversationsScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    deviceName,
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryEnd,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          deviceName,
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryEnd,
+                          ),
+                        ),
+                      ),
+                      if (unreadCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '$unreadCount',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   Text(
-                    'Çevrimiçi',
+                    lastMessage ?? 'Çevrimiçi',
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: Colors.green,
+                      color: lastMessage != null ? Colors.grey.shade600 : Colors.green,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
@@ -309,7 +359,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
             Icon(
               Icons.chat_bubble_outline,
               size: 80,
-              color: Colors.white.withOpacity(0.3),
+              color: Colors.white.withValues(alpha: 0.3),
             ),
             const SizedBox(height: 16),
             Text(
@@ -355,7 +405,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -368,7 +418,7 @@ class _ConversationsScreenState extends State<ConversationsScreen>
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: AppColors.primaryStart.withOpacity(0.1),
+                color: AppColors.primaryStart.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Center(

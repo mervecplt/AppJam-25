@@ -1,25 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/mesh_message.dart';
 
-// Firebase Firestore servisi
 class ApiService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final CollectionReference _messagesCollection = _firestore.collection(
     'mesh_messages',
   );
 
-  // Mesajı Firestore'a gönder
   static Future<bool> sendMessage(MeshMessage message) async {
     try {
       await _messagesCollection.doc(message.id).set(message.toJson());
       return true;
     } catch (e) {
-      debugPrint('❌ Firestore Send Error: $e');
       return false;
     }
   }
 
-  // Firestore'dan yeni mesajları al
   static Future<List<MeshMessage>> fetchNewMessages({
     int? since,
     int limit = 100,
@@ -45,18 +41,16 @@ class ApiService {
           final msg = MeshMessage.fromJson(data);
           messages.add(msg);
         } catch (e) {
-          debugPrint('⚠️ Parse error: $e');
+          // Parse error - skip message
         }
       }
 
       return messages;
     } catch (e) {
-      debugPrint('❌ Firestore Fetch Error: $e');
       return [];
     }
   }
 
-  // YARDIM mesajlarını al
   static Future<List<MeshMessage>> fetchHelpRequests() async {
     try {
       final snapshot = await _messagesCollection
@@ -71,24 +65,52 @@ class ApiService {
           )
           .toList();
     } catch (e) {
-      debugPrint('❌ Fetch help requests error: $e');
       return [];
     }
   }
 
-  // Mesajı sil (kurtarıldı olarak işaretle)
   static Future<bool> deleteMessage(String messageId) async {
     try {
       await _messagesCollection.doc(messageId).delete();
       return true;
     } catch (e) {
-      debugPrint('❌ Delete error: $e');
       return false;
     }
   }
-}
 
-void debugPrint(String message) {
-  // ignore: avoid_print
-  print(message);
+  /// Mevcut bir mesajın konumunu güncelle (Heartbeat için)
+  static Future<bool> updateMessageLocation(
+    String messageId,
+    double latitude,
+    double longitude,
+  ) async {
+    try {
+      await _messagesCollection.doc(messageId).update({
+        'lat': latitude,
+        'lng': longitude,
+        'ts': DateTime.now().millisecondsSinceEpoch,
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static Future<MeshMessage?> checkRescueStatus(String requestId) async {
+    try {
+      // Look for a KURTARILDI message referencing this requestId
+      final snapshot = await _messagesCollection
+          .where('code', isEqualTo: 'KURTARILDI')
+          .where('refId', isEqualTo: requestId)
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        return MeshMessage.fromJson(snapshot.docs.first.data() as Map<String, dynamic>);
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
 }

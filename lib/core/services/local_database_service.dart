@@ -69,7 +69,6 @@ class LocalDatabaseService {
       )
     ''');
 
-    debugPrint('📦 Database tables created');
   }
 
   // ========== CHAT MESSAGES ==========
@@ -122,13 +121,36 @@ class LocalDatabaseService {
     int timestamp,
   ) async {
     final db = await database;
-    await db.insert('conversations', {
-      'peer_id': peerId,
-      'peer_name': peerName,
-      'last_message': lastMessage,
-      'last_timestamp': timestamp,
-      'unread_count': 0,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    
+    // Önce mevcut conversation var mı kontrol et
+    final existing = await db.query(
+      'conversations',
+      where: 'peer_id = ?',
+      whereArgs: [peerId],
+    );
+    
+    if (existing.isEmpty) {
+      // Yeni conversation oluştur
+      await db.insert('conversations', {
+        'peer_id': peerId,
+        'peer_name': peerName,
+        'last_message': lastMessage,
+        'last_timestamp': timestamp,
+        'unread_count': 0,
+      });
+    } else {
+      // Sadece son mesaj ve timestamp güncelle (unread_count korunsun)
+      await db.update(
+        'conversations',
+        {
+          'peer_name': peerName,
+          'last_message': lastMessage,
+          'last_timestamp': timestamp,
+        },
+        where: 'peer_id = ?',
+        whereArgs: [peerId],
+      );
+    }
   }
 
   Future<void> incrementUnread(String peerId) async {
@@ -204,6 +226,5 @@ class LocalDatabaseService {
     await db.delete('chat_messages');
     await db.delete('conversations');
     await db.delete('cached_locations');
-    debugPrint('🗑️ All database tables cleared');
   }
 }

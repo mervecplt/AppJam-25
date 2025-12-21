@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-// İnternet bağlantısını kontrol eden servis
 class ConnectivityService {
   static final ConnectivityService _instance = ConnectivityService._internal();
   factory ConnectivityService() => _instance;
@@ -13,11 +12,9 @@ class ConnectivityService {
   Timer? _checkTimer;
   bool get isMonitoring => _checkTimer != null && _checkTimer!.isActive;
 
-  // İnternet kontrolünü başlat (her 3 saniyede bir)
   Future<void> startMonitoring() async {
     _checkTimer?.cancel();
 
-    // İlk kontrolü hemen yap ve BEKLE
     await _checkInternet();
 
     _checkTimer = Timer.periodic(
@@ -30,7 +27,6 @@ class ConnectivityService {
     _checkTimer?.cancel();
   }
 
-  // İnternet var mı kontrol et
   Future<void> _checkInternet() async {
     try {
       final result = await InternetAddress.lookup(
@@ -42,7 +38,6 @@ class ConnectivityService {
     }
   }
 
-  // Manuel kontrol
   Future<bool> checkNow() async {
     await _checkInternet();
     return _hasInternet;

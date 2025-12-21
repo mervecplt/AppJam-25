@@ -7,7 +7,6 @@ import '../../../core/services/chat_service.dart';
 import '../../../core/services/local_database_service.dart';
 import '../widgets/message_bubble.dart';
 
-/// 1-1 Chat Ekranı
 class ChatScreen extends StatefulWidget {
   final String peerId;
   final String peerName;
@@ -18,7 +17,7 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final ChatService _chatService = ChatService();
   final LocalDatabaseService _db = LocalDatabaseService();
   final TextEditingController _messageController = TextEditingController();
@@ -26,18 +25,51 @@ class _ChatScreenState extends State<ChatScreen> {
 
   List<ChatMessage> _messages = [];
   bool _isLoading = true;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadMessages();
     _setupCallbacks();
     _clearUnread();
+    
+    _refreshTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      _refreshMessages();
+    });
+  }
+  
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshMessages();
+    }
+  }
+  
+  Future<void> _refreshMessages() async {
+    if (!mounted) return;
+    
+    final messages = await _chatService.getMessages(widget.peerId);
+    
+    if (!mounted) return;
+    
+    if (messages.length != _messages.length) {
+      setState(() {
+        _messages = messages;
+      });
+      _scrollToBottom();
+      _clearUnread();
+    }
   }
 
   void _setupCallbacks() {
     _chatService.onMessageReceived = (message) {
-      if (message.senderId == widget.peerId) {
+      final expectedUserId = _chatService.getUserIdForEndpoint(widget.peerId);
+      final isFromPeer = message.senderId == widget.peerId || 
+                         message.senderId == expectedUserId;
+      
+      if (isFromPeer) {
         setState(() => _messages.add(message));
         _scrollToBottom();
         // Mark as seen
@@ -60,6 +92,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final messages = await _chatService.getMessages(widget.peerId);
 
+    if (!mounted) return;
+    
     setState(() {
       _messages = messages;
       _isLoading = false;
@@ -83,6 +117,17 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     });
   }
+  
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _refreshTimer?.cancel();
+    _messageController.dispose();
+    _scrollController.dispose();
+    _chatService.onMessageReceived = null;
+    _chatService.onStatusUpdated = null;
+    super.dispose();
+  }
 
   Future<void> _sendMessage() async {
     final content = _messageController.text.trim();
@@ -96,15 +141,12 @@ class _ChatScreenState extends State<ChatScreen> {
       content,
     );
 
-    setState(() => _messages.add(message));
+    if (!_messages.any((m) => m.id == message.id)) {
+      setState(() => _messages.add(message));
+    } else {
+      setState(() {});
+    }
     _scrollToBottom();
-  }
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
   }
 
   @override
@@ -154,7 +196,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
+                color: Colors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.arrow_back, color: Colors.white),
@@ -275,7 +317,7 @@ class _ChatScreenState extends State<ChatScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -314,7 +356,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.accent.withOpacity(0.4),
+                    color: AppColors.accent.withValues(alpha: 0.4),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
