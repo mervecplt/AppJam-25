@@ -200,10 +200,10 @@ dependencies:
 
 | İsim | Rol |
 |------|-----|
-| **[Takım Üyesi 1]** | [Rol] |
-| **[Takım Üyesi 2]** | [Rol] |
-| **[Takım Üyesi 3]** | [Rol] |
-| **[Takım Üyesi 4]** | [Rol] |
+| **Mehmet Ali Dönmez** | Main |
+| **Baver Arslanargun** | Connection & Main Database|
+| **Memduh Alpsoy** | Chat özelliği & Local Database |
+| **Merve Canpolat** | Tasarım |
 
 ---
 
